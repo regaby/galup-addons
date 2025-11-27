@@ -21,14 +21,15 @@
                 <form string="Portales">  
                     <header>
                         <button name="test" string="GetRoomTypes" type="object" groups="channel_manager.group_channel_manager" />
-                        <button name="test2" string="test" type="object" groups="channel_manager.group_channel_manager" />
-                        <button name="test3" string="Send reservation to CMs" type="object" groups="channel_manager.group_channel_manager" />
+                        <!--button name="test2" string="test" type="object" groups="channel_manager.group_channel_manager" />
+                        <button name="test3" string="Send reservation to CMs" type="object" groups="channel_manager.group_channel_manager" /-->
+                        <button context="{'default_channel_id':id}" string="Recuperar Reserva" name="%(channel_manager.action_recover_reservation)d" type="action" />
                     </header>
                     <sheet> 
                         <group>
-                            <field name="name" />
-                            <field name="xml_name" />
-                            <field name="xml_id" />                
+                            <field name="name" readonly="1" />
+                            <field name="xml_name" readonly="1" />
+                            <field name="xml_id" readonly="1" />                
                         </group>
                     </sheet>
                         

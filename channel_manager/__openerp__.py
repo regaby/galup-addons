@@ -2,7 +2,7 @@
 
 {
     "name": "Channel Manager",
-    "version": "1.0",
+    "version": "1.1",
     "author": "Galup Sistemas",
     "category": "Custom",
     "website": "galup.com.ar",
@@ -14,6 +14,8 @@
     "init_xml": [
     ],
     "data": [
+        ## wizard
+        'wizards/recover_reservation_view.xml',
         ##security
         'security/channel_manager_security.xml',
         'security/ir.model.access.csv',

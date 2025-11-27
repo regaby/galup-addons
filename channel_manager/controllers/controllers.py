@@ -37,6 +37,7 @@ class Home(http.Controller):
         msg = requests.post('https://api.octorate.com/api/live/callApi.php?method=GetBookings',
                             data=xml, headers=headers).text.encode('utf-8')
         print msg
+        _logger.info(msg)
         vals = {}
         lines = []
         line = {}
@@ -46,7 +47,7 @@ class Home(http.Controller):
         tax_obj = request.env['account.tax']
         if data['siteid'] not in ['142', '4']:
             # si no viene de expedia o booking le zafo
-            return Response("TEST", content_type='text/html;charset=utf-8', status=500)
+            return Response("No es Expedia o Booking", content_type='text/html;charset=utf-8', status=500)
         if data['status'] in ['modification', 'new']:
             reservation = reservation_obj.sudo().search([('res_id', '=', data['reservationid'])])
             root = etree.fromstring(msg)
@@ -131,14 +132,14 @@ class Home(http.Controller):
             hoy = now.strftime(formato_fecha)
             dia_posterior = str(datetime.strptime(vals['res_creation_date'], formato_fecha)
                                 + timedelta(days=1))[0:10]
-            if vals['res_creation_date'] != hoy and dia_posterior != hoy:
-                print 'exit... no se crean reservan con fecha anterior a la fecha del dia'
-                return Response("TEST", content_type='text/html;charset=utf-8', status=500)
+            if vals['res_creation_date'] != hoy and dia_posterior != hoy and not 'from_avemar' in data.keys():
+                _logger.info('exit... no se crean reservan con fecha anterior a la fecha del dia')
+                return Response("No se crean reservan con fecha anterior a la fecha del dia", content_type='text/html;charset=utf-8', status=500)
             if reservation:
                 ## si no cambia la fecha de entrada o salida le zafo...
                 if reservation.checkin_date == vals['checkin_date'] and \
                    reservation.checkout_date == vals['checkout_date']:
-                    return Response("TEST", content_type='text/html;charset=utf-8', status=500)
+                    return Response("Reserva ya existente", content_type='text/html;charset=utf-8', status=500)
                 else:
                     ## elimino la linea anterior...
                     ## TOD verificiar que una confirmada se quite del resumen de reserva.
@@ -198,13 +199,17 @@ class Home(http.Controller):
                 rcateg_id.append(rtype.cat_id.id)
                 l['categ_id'] = rtype.cat_id.id
             summary_obj = request.env['room.reservation.summary']
+            _logger.info('rcateg_id %s' % (rcateg_id))
             res = summary_obj.sudo().check_reservation(rcateg_id,
                                                        '%s 12:00:00'%vals['checkin_date'],
                                                        '%s 10:00:00'%vals['checkout_date'])
 
             for l in lines:
                 ## chequeo disponibilidad...
+                _logger.info('res %s ' % (res))
                 for r in res['room_summary']:
+                    _logger.info('room %s' % (r))
+
                     ## si no se trata del mismo tipo de habitación que estoy queriendo reservar,
                     ## continuo por el siguiente
                     if l['categ_id'] != r['categ_id']:
@@ -218,11 +223,18 @@ class Home(http.Controller):
                             libre = False
                     if libre:
                         break
-                if libre:
-                    print 'habitacion libre', free_room_id
-                    ocupadas.append(free_room_id)
-                else:
-                    print 'no hay hab. libres'
+                try:
+                    if libre:
+                        _logger.info('habitacion libre %s' % (free_room_id))
+                        ocupadas.append(free_room_id)
+                    else:
+                        _logger.info('no hay hab. libres')
+                except:
+                    return Response(
+                        "Tipo de habitación no encontrado con el código %s" % (l['room_type_id']), 
+                        content_type='text/html;charset=utf-8', 
+                        status=500
+                    )
                 print free_room_id
                 vals_lines.append((0, 0, {
                     'list_price': float(l['price']) / myduration,
@@ -263,4 +275,4 @@ class Home(http.Controller):
                 reservation.xml_request = data
                 reservation.xml_response = msg
 
-        return Response("TEST", content_type='text/html;charset=utf-8', status=500)
+        return Response("Reserva Creada", content_type='text/html;charset=utf-8', status=500)

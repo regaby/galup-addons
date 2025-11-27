@@ -1,0 +1,32 @@
+<?xml version="1.0" ?>
+<openerp>
+    <data>
+
+        <record id="recover_reservation_form" model="ir.ui.view">
+            <field name="name">recover.reservation.form</field>
+            <field name="model">recover.reservation</field>
+            <field name="arch" type="xml">
+                <form string="description">
+                    <header/>
+                    <sheet>
+                        <group>
+                            <field name="channel_id" attrs="{'readonly':True}"/>
+                            <field name="reservation_id"/>
+                        </group>
+                        <footer>
+                            <button name="recover" string="Recover" type="object"/>
+                        </footer>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+        <record id="action_recover_reservation" model="ir.actions.act_window">
+            <field name="name">Recover</field>
+            <field name="res_model">recover.reservation</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
+            
+        </record>
+
+    </data>
+</openerp>
