@@ -30,5 +30,6 @@ class RecoverReservation(models.TransientModel):
             'from_avemar': True,
         }
         headers = {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'}
-        msg = requests.post('http://localhost:8069/test', data=xml, headers=headers).text
+        url = self.env['ir.config_parameter'].get_param('web.base.url') + '/test'
+        msg = requests.post(url, data=xml, headers=headers).text
         raise UserError(msg)
