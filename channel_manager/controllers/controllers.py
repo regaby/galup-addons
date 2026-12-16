@@ -5,6 +5,7 @@ from lxml import etree
 from openerp.http import request
 from openerp import http
 import requests
+from ..octorate import OCTORATE_CA_BUNDLE
 from openerp.http import Response
 _logger = logging.getLogger(__name__)
 
@@ -14,7 +15,7 @@ class Home(http.Controller):
     def test(self, **kwargs):
         config_obj = request.env['channel.manager.config.settings']
         rate_obj = request.env['currency.rate.update.service']
-        config = config_obj.sudo().search([])
+        config = config_obj.sudo().search([], order="id desc", limit=1)
         rate = rate_obj.sudo().search([])
         print config
 
@@ -30,12 +31,11 @@ class Home(http.Controller):
 
       <ReservationId>%s</ReservationId>
  </GetBookings>
-        """%('a7e80fc2a07ac2661bf20b020ba0b135', data['propertyid'], data['reservationid'])
-        print xml
-        print '\n'
+        """%(config.apikey, data['propertyid'], data['reservationid'])
         headers = {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'}
         msg = requests.post('https://api.octorate.com/api/live/callApi.php?method=GetBookings',
-                            data=xml, headers=headers).text.encode('utf-8')
+                            data=xml, headers=headers,
+                            verify=OCTORATE_CA_BUNDLE).text.encode('utf-8')
         print msg
         _logger.info(msg)
         vals = {}
@@ -231,8 +231,8 @@ class Home(http.Controller):
                         _logger.info('no hay hab. libres')
                 except:
                     return Response(
-                        "Tipo de habitación no encontrado con el código %s" % (l['room_type_id']), 
-                        content_type='text/html;charset=utf-8', 
+                        "Tipo de habitación no encontrado con el código %s" % (l['room_type_id']),
+                        content_type='text/html;charset=utf-8',
                         status=500
                     )
                 print free_room_id

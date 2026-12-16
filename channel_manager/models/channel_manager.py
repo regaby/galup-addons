@@ -8,6 +8,7 @@ from openerp.tools import DEFAULT_SERVER_DATETIME_FORMAT
 from openerp.exceptions import except_orm, UserError, ValidationError
 from openerp import tools
 import requests
+from ..octorate import OCTORATE_CA_BUNDLE
 from openerp.exceptions import UserError
 
 
@@ -27,10 +28,8 @@ class ChannelManager(models.Model):
               <ApiKey>%s</ApiKey>
         <PropertyId>%s</PropertyId>
          </GetRoomTypes>"""%(config.apikey,config.property_id)
-        print xml
-        print '\n'
         headers = {'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'} # set what your server accepts
-        msg = requests.post('https://api.octorate.com/api/live/callApi.php?method=GetRoomTypes', data=xml, headers=headers).text
+        msg = requests.post('https://api.octorate.com/api/live/callApi.php?method=GetRoomTypes', data=xml, headers=headers, verify=OCTORATE_CA_BUNDLE).text
         raise UserError(msg)
 
     @api.multi
@@ -47,8 +46,7 @@ class ChannelManager(models.Model):
         current_date =  str(datetime.now())[0:10]
         res = reservation_obj.search([('checkin_date','>=',current_date),('state','=','confirm'),('no_migrar','=',False)])
         for r in res:
-            xml = r.get_xml('Confirmed')
-            print xml
+            r.get_xml('Confirmed')
         print 'fin del proceso....'
 
 
