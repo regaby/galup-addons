@@ -1,0 +1,94 @@
+[
+  {
+    "id": 900000002,
+    "refer": "FIXTURE-REF-2",
+    "channelRefer": "FIXTURE-OTA-2",
+    "channelId": 142,
+    "channelName": "Booking",
+    "status": "CONFIRMED",
+    "product": 100001,
+    "checkin": "2030-03-10T18:00:00Z[UTC]",
+    "checkout": "2030-03-13T13:00:00Z[UTC]",
+    "createTime": "2030-01-15T12:00:00Z[UTC]",
+    "updateTime": "2030-01-15T12:00:00Z[UTC]",
+    "roomGross": 300.0,
+    "currency": "USD",
+    "totalGuest": 2,
+    "totalChildren": 0,
+    "totalInfants": 0,
+    "channelNotes": "Synthetic note: late arrival",
+    "accommodation": {
+      "id": "999999",
+      "name": "Fixture Hotel",
+      "currency": "USD",
+      "timeZone": "America/Argentina/Buenos_Aires"
+    },
+    "guests": [
+      {
+        "type": "BOOKER",
+        "givenName": "John",
+        "familyName": "Sample",
+        "sex": "FEMALE",
+        "checkin": "2030-03-10",
+        "checkout": "2030-03-13",
+        "source": "PORTAL",
+        "email": "john.sample@example.com",
+        "phone": "+5400000000002",
+        "emailAvailable": true,
+        "phoneAvailable": true,
+        "address": "Fake Street 123",
+        "city": "Faketown",
+        "zipCode": "0000",
+        "residenceCountry": "AR",
+        "nationality": "AR",
+        "language": "ES"
+      }
+    ]
+  },
+  {
+    "id": 900000003,
+    "refer": "FIXTURE-REF-2",
+    "channelRefer": "FIXTURE-OTA-2",
+    "channelId": 142,
+    "channelName": "Booking",
+    "status": "CONFIRMED",
+    "product": 100002,
+    "checkin": "2030-03-10T18:00:00Z[UTC]",
+    "checkout": "2030-03-13T13:00:00Z[UTC]",
+    "createTime": "2030-01-15T12:00:00Z[UTC]",
+    "updateTime": "2030-01-15T12:00:00Z[UTC]",
+    "roomGross": 450.0,
+    "currency": "USD",
+    "totalGuest": 3,
+    "totalChildren": 1,
+    "totalInfants": 0,
+    "channelNotes": "Synthetic note: late arrival",
+    "accommodation": {
+      "id": "999999",
+      "name": "Fixture Hotel",
+      "currency": "USD",
+      "timeZone": "America/Argentina/Buenos_Aires"
+    },
+    "guests": [
+      {
+        "type": "BOOKER",
+        "givenName": "John",
+        "familyName": "Sample",
+        "sex": "FEMALE",
+        "checkin": "2030-03-10",
+        "checkout": "2030-03-13",
+        "source": "PORTAL",
+        "email": "john.sample@example.com",
+        "phone": "+5400000000002",
+        "emailAvailable": true,
+        "phoneAvailable": true,
+        "address": "Fake Street 123",
+        "city": "Faketown",
+        "zipCode": "0000",
+        "residenceCountry": "AR",
+        "nationality": "AR",
+        "language": "ES"
+      }
+    ]
+  }
+]

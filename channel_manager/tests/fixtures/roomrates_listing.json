@@ -1,0 +1,44 @@
+[
+  {
+    "id": 100001,
+    "name": "Fixture Double Room",
+    "accommodationId": "999999",
+    "adults": 2,
+    "children": 1,
+    "quantity": 3,
+    "notRefundable": false,
+    "breakfastIncluded": true,
+    "calendar": true,
+    "website": true,
+    "bookingEngine": true,
+    "manualReservations": true,
+    "statistic": true,
+    "closeNextDays": 0,
+    "openNextDays": 0,
+    "tripeThePrice": false
+  },
+  {
+    "id": 100003,
+    "name": "Fixture Double Room Non Refundable",
+    "accommodationId": "999999",
+    "adults": 2,
+    "children": 1,
+    "quantity": 3,
+    "notRefundable": false,
+    "breakfastIncluded": true,
+    "calendar": true,
+    "website": true,
+    "bookingEngine": true,
+    "manualReservations": true,
+    "statistic": true,
+    "closeNextDays": 0,
+    "openNextDays": 0,
+    "tripeThePrice": false,
+    "derivedRule": {
+      "parent": 100001,
+      "availability": true,
+      "price": "PERCENT",
+      "priceValue": -10
+    }
+  }
+]

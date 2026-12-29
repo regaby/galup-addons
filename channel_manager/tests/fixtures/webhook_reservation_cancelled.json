@@ -1,0 +1,17 @@
+{
+  "content": "{\"id\":900000001,\"refer\":\"FIXTURE-REF-1\",\"channelRefer\":\"FIXTURE-OTA-1\",\"channelId\":142,\"channelName\":\"Booking\",\"status\":\"CANCELLED\",\"product\":100001,\"checkin\":\"2030-03-10T18:00:00Z[UTC]\",\"checkout\":\"2030-03-13T13:00:00Z[UTC]\",\"createTime\":\"2030-01-15T12:00:00Z[UTC]\",\"updateTime\":\"2030-02-01T12:00:00Z[UTC]\",\"roomGross\":300.0,\"currency\":\"USD\",\"totalGuest\":2,\"totalChildren\":0,\"totalInfants\":0,\"channelNotes\":\"Synthetic note: late arrival\",\"accommodation\":{\"id\":\"999999\",\"name\":\"Fixture Hotel\",\"currency\":\"USD\",\"timeZone\":\"America/Argentina/Buenos_Aires\"},\"guests\":[{\"type\":\"BOOKER\",\"givenName\":\"Jane\",\"familyName\":\"Example\",\"sex\":\"FEMALE\",\"checkin\":\"2030-03-10\",\"checkout\":\"2030-03-13\",\"source\":\"PORTAL\",\"email\":\"jane.example@example.com\",\"phone\":\"+5400000000001\",\"emailAvailable\":true,\"phoneAvailable\":true,\"address\":\"Fake Street 123\",\"city\":\"Faketown\",\"zipCode\":\"0000\",\"residenceCountry\":\"AR\",\"nationality\":\"AR\",\"language\":\"ES\"}],\"cancelledTime\":\"2030-02-01T12:00:00Z[UTC]\"}",
+  "hmac": "d1f4ec898bc449adbcae55bde93607f7b4b0ae28",
+  "type": "RESERVATION_CANCELLED",
+  "createTime": "2030-02-01T12:00:00Z[UTC]",
+  "reference": "900000001",
+  "id": 2,
+  "retry": 0,
+  "subscription": {
+    "id": 2,
+    "apiMember": 1,
+    "type": "RESERVATION_CANCELLED",
+    "endpoint": "https://example.com/octorate/webhook",
+    "createTime": "2030-01-01T00:00:00Z[UTC]",
+    "enabled": true
+  }
+}

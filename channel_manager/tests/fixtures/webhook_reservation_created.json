@@ -1,0 +1,17 @@
+{
+  "content": "{\"id\":900000001,\"refer\":\"FIXTURE-REF-1\",\"channelRefer\":\"FIXTURE-OTA-1\",\"channelId\":142,\"channelName\":\"Booking\",\"status\":\"CONFIRMED\",\"product\":100001,\"checkin\":\"2030-03-10T18:00:00Z[UTC]\",\"checkout\":\"2030-03-13T13:00:00Z[UTC]\",\"createTime\":\"2030-01-15T12:00:00Z[UTC]\",\"updateTime\":\"2030-01-15T12:00:00Z[UTC]\",\"roomGross\":300.0,\"currency\":\"USD\",\"totalGuest\":2,\"totalChildren\":0,\"totalInfants\":0,\"channelNotes\":\"Synthetic note: late arrival\",\"accommodation\":{\"id\":\"999999\",\"name\":\"Fixture Hotel\",\"currency\":\"USD\",\"timeZone\":\"America/Argentina/Buenos_Aires\"},\"guests\":[{\"type\":\"BOOKER\",\"givenName\":\"Jane\",\"familyName\":\"Example\",\"sex\":\"FEMALE\",\"checkin\":\"2030-03-10\",\"checkout\":\"2030-03-13\",\"source\":\"PORTAL\",\"email\":\"jane.example@example.com\",\"phone\":\"+5400000000001\",\"emailAvailable\":true,\"phoneAvailable\":true,\"address\":\"Fake Street 123\",\"city\":\"Faketown\",\"zipCode\":\"0000\",\"residenceCountry\":\"AR\",\"nationality\":\"AR\",\"language\":\"ES\"}]}",
+  "hmac": "44993a849741b698e0a3bad5e56b42599206907f",
+  "type": "RESERVATION_CREATED",
+  "createTime": "2030-01-15T12:00:00Z[UTC]",
+  "reference": "900000001",
+  "id": 1,
+  "retry": 0,
+  "subscription": {
+    "id": 1,
+    "apiMember": 1,
+    "type": "RESERVATION_CREATED",
+    "endpoint": "https://example.com/octorate/webhook",
+    "createTime": "2030-01-01T00:00:00Z[UTC]",
+    "enabled": true
+  }
+}

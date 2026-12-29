@@ -1,0 +1,203 @@
+# Octorate Connect API contract (as used by `channel_manager`)
+
+- Source: <https://api.octorate.com/connect/rest/v1/integration/openapi.yaml>
+- SHA-256: `b3c2eea66f38424824fb1564239b4d8329f82c77332ab806f20132ff521f718e`
+- Schema names below (`Api...`) refer to `components.schemas` of that file.
+- Nothing here was verified against a live server. The fixtures in
+  `tests/fixtures/` are synthetic: they follow the spec schemas and examples and
+  are not captured traffic.
+
+## Base URL (conflict, unresolved)
+
+| Source | Base URL |
+|---|---|
+| Octorate credentials email (test and prod) | `https://api.octorate.com/octobook/rest` |
+| Spec `servers` and OAuth `tokenUrl`/`refreshUrl` | `https://api.octorate.com/connect` (paths start with `/rest/...`) |
+
+The base URL must stay configurable. Neither value is chosen here. The spec
+describes its server as "Production - Restricted for Sandbox", and lists a
+`403 WrongEnviroment` error. Paths below are relative to the base and written as
+in the spec (`/rest/v1/...`); with the email base the `/rest` segment must not be
+duplicated.
+
+## Authentication
+
+| Scheme | Grant | Used for |
+|---|---|---|
+| `OAuthLogin` | authorization code, one token per property (or network) | reservations, subscriptions, room rates |
+| `ApiOperations` | client credentials | `/rest/v1/api/configuration`, `/rest/v1/portal/apiportal`, `/rest/v1/meta/portals` |
+
+Both send `Authorization: Bearer <access_token>`. The spec also declares a global
+`Key` requirement but never defines that scheme.
+
+### Authorization code flow
+
+1. Browser: `https://admin.octorate.com/octobook/identity/oauth.xhtml?client_id=..&redirect_uri=..&state=..`.
+   The `redirect_uri` must be allow-listed. The `code` is valid for a few seconds.
+2. `token`: `POST /rest/v1/identity/token`, form encoded.
+3. `refresh`: `POST /rest/v1/identity/refresh`, form encoded. Optional query `rotate_refresh`.
+
+| Operation | Request fields | Response (`OAuthToken2`) |
+|---|---|---|
+| `token` | `client_id`, `client_secret`, `code`, `redirect_uri`, `grant_type` (all required; the spec says `grant_type=code`, not `authorization_code`) | `access_token`, `refresh_token`, `expires_in`, `token_type`, `expireDate` (deprecated), `accessToken` |
+| `refresh` | `client_id`, `client_secret`, `refresh_token` (no `grant_type` listed) | same |
+
+The access token lasts 24h; the refresh token does not expire.
+
+### Client credentials flow
+
+`apilogin`: `POST /rest/v1/identity/apilogin`. It appears **only** as the
+`tokenUrl` of the `ApiOperations` scheme; the spec has no operation for it, so
+request and response shape are undocumented. Assumption to verify: standard
+form fields `client_id`, `client_secret`, `grant_type=client_credentials`.
+
+## Operations
+
+| Operation | Method and path | Auth | Required request | Response fields we need |
+|---|---|---|---|---|
+| `getConfiguration` | `GET /rest/v1/api/configuration` | `ApiOperations` | none | `ApiConfigurationResponse`: `environment`, `redirectUri`, `active`, `permissions.reservation`, `quotaLimit`, `quotaStatus` |
+| `postConfiguration` | `PATCH /rest/v1/api/configuration` | `ApiOperations` | only the fields to change (`ApiConfigurationRequest`), e.g. `redirectUri` (https) | same as above |
+| `createPortal` | `POST /rest/v1/portal/apiportal` | `ApiOperations` | `ApiPortalRequestDTO`: `internalName`, `externalName`, `banner`, `contentMetas`, `loginUrl`, `requiresHotelId`, `website` | **undocumented**; we need the portal `id` (our `channelId`), see `ApiPortalDTOResp` in `GET /rest/v1/meta/portals` |
+| `createSingleReservation` | `POST /rest/v1/reservation/{accommodation}` (query `availability`, default `true`, decrements availability) | `OAuthLogin` | `ApiReservationReqDTO`, see below | **undocumented** (`default`, empty JSON); we need the new `id` |
+| `findReservation` | `GET /rest/v1/reservation/{accommodation}/{id}` (marked deprecated in favour of the list with `ids[]`) | `OAuthLogin` | path ids | `ApiReservationRespDTO` |
+| `findReservations` | `GET /rest/v1/reservation/{accommodation}` | `OAuthLogin` | none; useful query: `ids[]`, `refer`, `source`, `status`, `type`, `startDate`, `endDate`, `page`, `size` (max 200, default 20) | list of `ApiReservationRespDTO` |
+| `deleteReservation` | `DELETE /rest/v1/reservation/{accommodation}/{id}` | `OAuthLogin` | path ids | `ApiReservationRespDTO`; `409` if the reservation moved to another property |
+| `deleteGroupReservations` | `DELETE /rest/v1/reservation/{accommodation}/group/{refer}` | `OAuthLogin` | path `refer` | list of `ApiReservationRespDTO` |
+| `createSubscription` | `POST /rest/v1/subscription/{event}` | `OAuthLogin` | form `url` (https) | `WebhookSubscription`: `id`, `type`, `endpoint`, `enabled` |
+| `listSubscriptions` | `GET /rest/v1/subscription/list` ("supported" subscriptions) | `OAuthLogin` | none | undocumented |
+| `retrieveSubscriptions` | `GET /rest/v1/subscription` (active subscriptions) | `OAuthLogin` | none | undocumented |
+| `deleteSubscription` | `DELETE /rest/v1/subscription/{id}` | `OAuthLogin` | path `id` | undocumented |
+| `getListings` (v2; `getListingsV3` also exists) | `GET /rest/v2/roomrates/{accommodation}` (query `ids[]`, `fields`, `page`, `size`) | `OAuthLogin` | none | list of `ApiRoomDTO`: `id`, `name`, `accommodationId`, `adults`, `children`, `quantity`, `derivedRule` |
+| `getReservationContactInfo` | `POST /rest/v2/reservation/{accommodation}/{refer}/contactInfo` | `OAuthLogin` | no body; may need special permission; audited | `ApiReservationContactInfoDTO`: `email`, `phone`, `bookerGivenName`, `bookerFamilyName` |
+
+Quota is limited and dynamic; responses carry `X-RateLimit-Remaining`.
+
+### Create request (`ApiReservationReqDTO`)
+
+Required: `channelId`, `product`, `refer`, `checkin`, `checkout`, `createTime`,
+`updateTime`, `roomGross`, `totalGuest`, `totalChildren`, `totalInfants`,
+`guests`. Each `ApiReservationGuestDTO` requires `type` (`BOOKER`/`GUEST`),
+`givenName`, `familyName`, `sex` (`MALE`/`FEMALE`), `checkin`, `checkout`
+(`yyyy-MM-dd`). Optional and useful: `status` (`CONFIRMED`), `channelRefer`,
+`privateNotes`.
+
+Our choice: one reservation per room, rooms of one booking share `refer`,
+`channelId` is our own portal, `product` is the Octorate room id (equal to the
+legacy XML `Roomid`, stored in `hotel.room.type.room_type_id`).
+`calendar/bulk` is not used.
+
+### Room types and derived rates
+
+`ApiRoomDTO` lists room types and rates alike. A rate carries `derivedRule`
+(`DerivedRule`): `parent` (integer id of the parent product), `price`
+(`CALENDAR`, `INCREMENT`, `PERCENT`), `priceValue`, `priceRound`, and booleans
+`availability`, `stay`, `restrictions`, `stopSell`. A reservation `product` may
+be a rate id, so map it to a room type through `derivedRule.parent`.
+
+## Reservation model -> Odoo mapping
+
+Schema `ApiReservationRespDTO`. Status `found` means the spec has the field;
+those paths are checked against the fixtures by `tests/`. `guests[BOOKER]` is
+the guest with `type == "BOOKER"`.
+
+| Legacy XML / webhook field | Odoo target | Connect field | Status | Notes |
+|---|---|---|---|---|
+| `Channel` | `channel_manager_id` | `channelId` | found | `channel.manager.xml_id` holds the legacy site id |
+| `siteid` (filter: Booking 142, Expedia 4) | filter, `channel_manager_id` | `channelId` | found | the spec example uses `142` for "Booking"; Expedia's id is not confirmed |
+| `site` | recover wizard | `channelName` | found | human friendly, do not match on it |
+| `propertyid` | config `property_id` | `accommodation.id` | found | string |
+| `StartDate` | `checkin_date` | `guests[BOOKER].checkin`, `checkin` | found | guest value is a date; reservation value is a UTC date-time |
+| `EndDate` | `checkout_date` | `guests[BOOKER].checkout`, `checkout` | found | same |
+| `ResId` | `res_id` | `refer`, `channelRefer` | found | which one is the OTA id is open |
+| `BbliverateId` | `bb_id` | `id` | found | integer |
+| `BbliverateTimestamp` | `create_date` | `createTime` | found | UTC |
+| `ResCreationDate` | `res_creation_date` | `createTime` | found | convert to local date |
+| `TotalPrice`, `price` | `dolar` | `roomGross`, `currency` | found | gross of the room only; extras are in `priceBreakdown` |
+| `CustomerFName` | partner `name` | `guests[BOOKER].givenName`, `guests[BOOKER].familyName` | found | split in two |
+| `CustomerEmail` | partner `email` | `guests[BOOKER].email` | found | may be withheld, see open questions |
+| `CustomerPhone` | partner `phone` | `guests[BOOKER].phone` | found | may be withheld, see open questions |
+| `CustomerNote` | `observations` | `channelNotes` | found | |
+| `CustomerAddress` | partner `street` | `guests[BOOKER].address` | found | |
+| `CustomerCity` | partner `city` | `guests[BOOKER].city` | found | |
+| `CustomerState` | partner `street2` | | not found | no state/province on the guest |
+| `CustomerPostCode` | partner `zip` | `guests[BOOKER].zipCode` | found | |
+| `CustomerCountry` | partner `country_id` | `guests[BOOKER].residenceCountry` | found | ISO alpha-2 |
+| `CustomerNationality` | partner `nationality_id` | `guests[BOOKER].nationality` | found | ISO alpha-2 |
+| `Adult` | `adults` | `totalGuest`, `totalChildren` | found | derived: `totalGuest - totalChildren`; whether infants are counted is open |
+| `Child` | `children` | `totalChildren` | found | |
+| `Units` | line `cantidad` | | not found | one reservation is one room |
+| `Price` (per room) | line `list_price` | `roomGross` | found | divide by nights |
+| `RoomTypeId` | line category | `product` | found | may be a derived rate id |
+| `BbliverateNumberId` | `bb_id_list` | `id` | found | each room has its own reservation id |
+| webhook `status` (`new`, `modification`, cancel) | `state` | `status` | found | plus the webhook `type` |
+
+Value notes:
+
+- `status`: `CONFIRMED`, `WAITING`, `CANCELLED`.
+- Date-times in the examples look like `2020-03-19T23:00:00Z[UTC]`; the `[UTC]`
+  suffix must be stripped before parsing. Convert with `accommodation.timeZone`.
+- Multiroom: same `refer`, one `id` per room. Fetch the siblings with
+  `findReservations?refer=` and build one Odoo reservation with several lines.
+  `rooms`/`grouped` only matter when the list is queried with `groupResults`.
+- Recognizing our own reservations (to avoid importing our pushes back):
+  `channelId` equals our portal id. `api` and `guests[].source == "API"` are
+  weaker hints.
+
+## Webhooks
+
+Events (path values of `createSubscription`): `RESERVATION_CREATED`,
+`RESERVATION_CHANGE`, `RESERVATION_CANCELLED`. Also in the enum:
+`RESERVATION_CONFIRMED`, `CONTENT_NOTIFICATION`, `CONTENT_PUSH`,
+`PORTAL_SUBSCRIPTION_CALENDAR`, `CHAT_MESSAGE_RECEIVED`.
+
+The envelope has no named schema; it is described by the text and examples of
+`createSubscription`:
+
+| Field | Meaning |
+|---|---|
+| `content` | **JSON string** holding the reservation (same model as above) |
+| `hmac` | HMAC-SHA1, lowercase hex, of `content` exactly as received, keyed with the webhook key |
+| `type` | event name |
+| `reference` | string; the reservation id in the example |
+| `id` | present in some examples |
+| `retry` | attempt counter |
+| `createTime` | present in some examples |
+| `subscription` | `WebhookSubscription`: `id`, `apiMember`, `type`, `endpoint`, `createTime`, `processTime`, `enabled`, `priority` |
+
+The webhook key is not the `client_secret`: Octorate support sends it, and a new
+one invalidates the old one at once (legacy API key applications sign with that
+key). The reservation example in the spec shows no `hmac` although the text says
+every webhook has one: reject unsigned calls.
+
+Delivery: reply `200` quickly and process afterwards; any other code is retried
+for up to 2 days, except `406` which stops retries. Order is not guaranteed and
+duplicates within 5 minutes are only "generally" merged, so processing must be
+idempotent.
+
+The fixtures are signed with the fake key `fixture-webhook-key`.
+
+## Open questions
+
+1. Which base URL is right for test and for production?
+2. Exact `apilogin` request and response (no operation in the spec).
+3. Response of `createSingleReservation`: does it return the new `id`? If not,
+   read it back with `findReservations?refer=`.
+4. Response of `createPortal`, and whether it returns our `channelId`.
+5. For OTA bookings, is the OTA reservation id `channelRefer` or `refer`, and
+   what does `refer` look like? Today `res_id` stores the legacy `ResId`.
+6. `channelId` of Expedia (legacy `4`); is `142` really Booking.com? `otaId` also
+   exists and is not described.
+7. `sex` is required to create a guest and Odoo does not hold it: which value to
+   send?
+8. Are email and phone sent in reservations and webhooks, or only through
+   `contactInfo`? The guest schema says they are never returned
+   (`emailAvailable`, `phoneAvailable`) but the examples include them. Do we have
+   the permission for `contactInfo`?
+9. Multiroom: is one webhook sent per room, and do per-room ids of OTA bookings
+   share `channelRefer` as well as `refer`?
+10. Response envelopes: schemas declare bare arrays/objects, examples wrap them
+    in `{"data": [...], "page": {...}}`. The client should accept both.
+11. `currency` is an object in the schema and a string (`"EUR"`) in examples.
+    The examples also use `totalGross`, which the schema does not declare.
+12. Are subscriptions per application or per property token?
+13. Do webhooks for reservations we create ourselves come back to us?

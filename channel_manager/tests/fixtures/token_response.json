@@ -1,0 +1,8 @@
+{
+  "access_token": "fixture-access-token",
+  "refresh_token": "fixture-refresh-token",
+  "expires_in": 86400,
+  "expireDate": "2030-01-02T00:00:00Z[UTC]",
+  "token_type": "Bearer",
+  "accessToken": "fixture-access-token"
+}
