@@ -7,18 +7,14 @@
   `tests/fixtures/` are synthetic: they follow the spec schemas and examples and
   are not captured traffic.
 
-## Base URL (conflict, unresolved)
+## Base URL
 
-| Source | Base URL |
-|---|---|
-| Octorate credentials email (test and prod) | `https://api.octorate.com/octobook/rest` |
-| Spec `servers` and OAuth `tokenUrl`/`refreshUrl` | `https://api.octorate.com/connect` (paths start with `/rest/...`) |
-
-The base URL must stay configurable. Neither value is chosen here. The spec
-describes its server as "Production - Restricted for Sandbox", and lists a
-`403 WrongEnviroment` error. Paths below are relative to the base and written as
-in the spec (`/rest/v1/...`); with the email base the `/rest` segment must not be
-duplicated.
+`https://api.octorate.com/connect` for test and production, confirmed by Octorate
+on 2026-12-30. It matches the spec `servers` entry and the OAuth
+`tokenUrl`/`refreshUrl`. The `https://api.octorate.com/octobook/rest` path in the
+credentials email is not used. The base URL stays configurable. Paths below are
+relative to the base and written as in the spec (`/rest/v1/...`). The spec lists a
+`403 WrongEnviroment` error.
 
 ## Authentication
 
@@ -178,7 +174,7 @@ The fixtures are signed with the fake key `fixture-webhook-key`.
 
 ## Open questions
 
-1. Which base URL is right for test and for production?
+1. ~~Which base URL is right for test and for production?~~ Resolved: see Base URL.
 2. Exact `apilogin` request and response (no operation in the spec).
 3. Response of `createSingleReservation`: does it return the new `id`? If not,
    read it back with `findReservations?refer=`.

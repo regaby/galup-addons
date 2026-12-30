@@ -5,9 +5,45 @@ from lxml import etree
 from openerp.http import request
 from openerp import http
 import requests
+import werkzeug
+from .. import octorate_connect
 from ..octorate import OCTORATE_CA_BUNDLE
 from openerp.http import Response
 _logger = logging.getLogger(__name__)
+
+ERROR_PAGE = u"""<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8"/><title>Octorate Connect</title></head>
+  <body>
+    <h1>Could not connect to Octorate</h1>
+    <p>%s</p>
+    <p><a href="/web">Back to Odoo</a></p>
+  </body>
+</html>
+"""
+
+
+class OctorateOAuth(http.Controller):
+    @http.route(octorate_connect.CALLBACK_PATH, type='http', auth='user',
+                methods=['GET'])
+    def callback(self, **params):
+        if not request.env.user.has_group('base.group_system'):
+            return self._error_page(
+                u'Only administrators can connect to Octorate.', 403)
+        ok, message = octorate_connect.complete_authorization(
+            request.env, params)
+        if not ok:
+            return self._error_page(message, 400)
+        action = request.env.ref(
+            'channel_manager.action_hr_channel_manager_configuration')
+        return werkzeug.utils.redirect(
+            '/web#action=%d&view_type=form&model=%s'
+            % (action.id, 'channel.manager.config.settings'), 303)
+
+    def _error_page(self, message, status):
+        page = ERROR_PAGE % werkzeug.utils.escape(message)
+        return Response(page.encode('utf-8'), status=status,
+                        content_type='text/html;charset=utf-8')
 
 
 class Home(http.Controller):
