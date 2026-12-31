@@ -23,7 +23,7 @@
                         <button name="test" string="GetRoomTypes" type="object" groups="channel_manager.group_channel_manager" />
                         <!--button name="test2" string="test" type="object" groups="channel_manager.group_channel_manager" />
                         <button name="test3" string="Send reservation to CMs" type="object" groups="channel_manager.group_channel_manager" /-->
-                        <button context="{'default_channel_id':id}" string="Recuperar Reserva" name="%(channel_manager.action_recover_reservation)d" type="action" />
+                        <button context="{'default_channel_id':id}" string="Recuperar Reserva" name="%(channel_manager.action_recover_reservation)d" type="action" groups="channel_manager.group_channel_manager,base.group_system" />
                     </header>
                     <sheet> 
                         <group>

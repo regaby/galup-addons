@@ -172,13 +172,10 @@ class ChannelManagerWebhookEvent(models.Model):
     def _ignore_reason(self):
         if self.event_type not in connect.WEBHOOK_EVENTS:
             return 'unsupported event type'
-        accommodation = connect.get_param(self.env, 'accommodation_id')
-        if (accommodation and self.accommodation_id
-                and self.accommodation_id != accommodation):
-            return 'other accommodation'
-        channel = connect.get_param(self.env, 'channel_id')
-        if channel and self.channel_id == channel:
-            return 'echo of our own channel'
+        reason = self.env['channel.manager.reservation.import'].foreign_reason(
+            self.accommodation_id, self.channel_id)
+        if reason:
+            return reason
         if self.reservation_id and self.search_count([
                 ('id', '!=', self.id),
                 ('state', '=', 'processed'),
@@ -197,18 +194,9 @@ class ChannelManagerWebhookEvent(models.Model):
         'ignored') and ``message``. Raising rolls back the hook and marks the
         event 'error'. Deliveries repeat and may arrive out of order.
         """
-        data = octorate_import.normalize(content)
-        cancelled = (self.event_type == 'RESERVATION_CANCELLED'
-                     or data['status'] == 'CANCELLED')
-        state, message = None, None
-        if not cancelled and data['octorate_id']:
-            if self._was_cancelled(data['octorate_id']):
-                state, message = 'ignored', 'the room was already cancelled'
-            elif self._is_older(data):
-                state, message = 'ignored', 'older than a processed delivery'
-        if not state:
-            state, message = self.env[
-                'channel.manager.reservation.import'].apply(data, cancelled)
+        state, message = self.env[
+            'channel.manager.reservation.import'].apply_content(
+                content, self.event_type == 'RESERVATION_CANCELLED')
         self.write({'state': state, 'message': message})
 
     @api.model

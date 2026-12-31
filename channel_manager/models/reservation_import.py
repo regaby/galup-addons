@@ -14,6 +14,9 @@ import logging
 from openerp import api, models
 from openerp.tools import float_compare
 
+from .. import octorate_connect as connect
+from .. import octorate_import
+
 _logger = logging.getLogger(__name__)
 
 TAX_NAME = 'IVA Ventas 21%'
@@ -54,6 +57,36 @@ def _room_changed(bb, data):
 
 class ChannelManagerReservationImport(models.AbstractModel):
     _name = 'channel.manager.reservation.import'
+
+    @api.model
+    def foreign_reason(self, accommodation_id, channel_id):
+        """Why a reservation with these ids is not ours to import, or None."""
+        accommodation = connect.get_param(self.env, 'accommodation_id')
+        if (accommodation and accommodation_id
+                and accommodation_id != accommodation):
+            return 'other accommodation'
+        channel = connect.get_param(self.env, 'channel_id')
+        if channel and channel_id == channel:
+            return 'echo of our own channel'
+        return None
+
+    @api.model
+    def apply_content(self, content, cancelled=False):
+        """Import a Connect reservation (``ApiReservationRespDTO``).
+
+        Entry point of the webhook and of the recover wizard. `cancelled`
+        forces a cancellation whatever the status of the content says.
+        Return ``(event state, message)``.
+        """
+        data = octorate_import.normalize(content)
+        cancelled = cancelled or data['status'] == 'CANCELLED'
+        if not cancelled and data['octorate_id']:
+            events = self.env['channel.manager.webhook.event']
+            if events._was_cancelled(data['octorate_id']):
+                return 'ignored', 'the room was already cancelled'
+            if events._is_older(data):
+                return 'ignored', 'older than a processed delivery'
+        return self.apply(data, cancelled)
 
     @api.model
     def apply(self, data, cancelled):

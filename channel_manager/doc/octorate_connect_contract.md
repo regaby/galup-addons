@@ -282,6 +282,19 @@ Content-Type: application/x-www-form-urlencoded
 url=https%3A%2F%2F<host>%2Foctorate%2Fwebhook
 ```
 
+## Recover wizard
+
+"Recuperar Reserva" (portal form; groups Channel Manager or Settings) asks for
+one Connect reservation id and calls
+`GET /rest/v1/reservation/{accommodation}/{id}` with the configured
+accommodation id (a bare object; a `{"data": {...}}` wrapper is accepted too).
+The result goes through the same importer and filters as the webhooks: `status`
+`CANCELLED` cancels, anything else creates or updates; another accommodation is
+refused; our own `channelId` imports nothing. The portal is taken from the
+reservation, not from the form the wizard was opened on. Recovering stores no
+webhook event, so it adds nothing to the history used to discard late or
+cancelled deliveries.
+
 ## Open questions
 
 1. ~~Which base URL is right for test and for production?~~ Resolved: see Base URL.

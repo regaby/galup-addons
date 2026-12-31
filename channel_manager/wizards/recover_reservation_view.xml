@@ -6,17 +6,20 @@
             <field name="name">recover.reservation.form</field>
             <field name="model">recover.reservation</field>
             <field name="arch" type="xml">
-                <form string="description">
-                    <header/>
+                <form string="Recover reservation">
                     <sheet>
-                        <group>
-                            <field name="channel_id" attrs="{'readonly':True}"/>
+                        <group attrs="{'invisible': [('result', '!=', False)]}">
                             <field name="reservation_id"/>
                         </group>
-                        <footer>
-                            <button name="recover" string="Recover" type="object"/>
-                        </footer>
+                        <field name="result" nolabel="1"
+                               attrs="{'invisible': [('result', '=', False)]}"/>
                     </sheet>
+                    <footer>
+                        <button name="recover" string="Recover" type="object"
+                                class="oe_highlight"
+                                attrs="{'invisible': [('result', '!=', False)]}"/>
+                        <button string="Close" special="cancel"/>
+                    </footer>
                 </form>
             </field>
         </record>

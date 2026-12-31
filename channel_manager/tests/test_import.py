@@ -110,13 +110,11 @@ class TestNormalize(common.TransactionCase):
                           single(checkin='tomorrow'))
 
 
-# Post-install: at-install tests are skipped on databases without demo data.
-@common.at_install(False)
-@common.post_install(True)
-class TestImport(common.TransactionCase):
+class ImportCase(common.TransactionCase):
+    """Hotel, rooms and mocks needed to import; it holds no tests."""
 
     def setUp(self):
-        super(TestImport, self).setUp()
+        super(ImportCase, self).setUp()
         self.env['ir.config_parameter'].search(
             [('key', '=like', 'octorate.connect.%')]).unlink()
         for name, value in (('webhook_key', KEY),
@@ -202,6 +200,12 @@ class TestImport(common.TransactionCase):
     def assertNoOutbound(self):
         self.assertFalse(self.post.called)
         self.assertFalse(self.request.called)
+
+
+# Post-install: at-install tests are skipped on databases without demo data.
+@common.at_install(False)
+@common.post_install(True)
+class TestImport(ImportCase):
 
     # creation
 
