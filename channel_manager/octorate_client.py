@@ -125,15 +125,14 @@ def _app_token(env):
     if not client_id or not client_secret:
         raise connect.OctorateConnectError(
             'Set the Connect client id and client secret first.')
-    # ASSUMPTION, not verified: the spec only names apilogin as the tokenUrl of
-    # a client credentials flow and documents neither request nor response.
-    # We send the standard OAuth2 form and accept either token spelling.
+    # As in Octorate's authentication guide ("Admin Operations Flow"): only
+    # client_id and client_secret, form-encoded, no grant_type. Verified on the
+    # test environment on 2026-12-31 (the token reads /rest/v1/api/configuration).
     response, name = connect.send(
         requests.post, 'POST', connect.get_base_url(env), APP_LOGIN_PATH,
         data={
             'client_id': client_id,
             'client_secret': client_secret,
-            'grant_type': 'client_credentials',
         },
         timeout=connect.TIMEOUT,
     )

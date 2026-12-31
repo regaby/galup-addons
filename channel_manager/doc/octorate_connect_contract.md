@@ -49,12 +49,18 @@ Schema `ApiError`: `type` (error name, e.g. `ApiSecurityException`,
 
 ### Client credentials flow
 
-`apilogin`: `POST /rest/v1/identity/apilogin`. It appears **only** as the
-`tokenUrl` of the `ApiOperations` scheme; the spec has no operation for it, so
-request and response shape are undocumented. **Assumption to verify**: standard
-form fields `client_id`, `client_secret`, `grant_type=client_credentials`, and a
-JSON answer with `access_token` (`accessToken` is also accepted). The token is
-used once and never stored.
+`apilogin`: `POST /rest/v1/identity/apilogin`. The spec only names it as the
+`tokenUrl` of the `ApiOperations` scheme. Octorate's authentication guide
+(<https://api.octorate.com/connect/showcases/authentication.html>, "Admin
+Operations Flow") documents it: form-encoded `client_id` and `client_secret` only
+(no `grant_type`), answer `{"access_token": ..., "expireDate": ...}`, token valid
+for about an hour. Verified on 2026-12-31: that token reads
+`GET /rest/v1/api/configuration` (HTTP 200, `environment: SANDBOX`, category
+`PMS`, permissions accommodation/content READONLY, reservation/cardDetail
+READWRITE). With `grant_type=client_credentials` added, `apilogin` still answered
+with a token, but `POST /rest/v1/portal/apiportal` rejected the call with
+`403 ApiLoginInvalid` (cause not isolated). The token is used once and never
+stored.
 
 ## Own channel (API portal)
 

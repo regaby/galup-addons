@@ -91,7 +91,6 @@ class TestOctoratePortal(common.TransactionCase):
         self.assertEqual(kwargs['data'], {
             'client_id': 'fake-client-id',
             'client_secret': 'fake-client-secret',
-            'grant_type': 'client_credentials',
         })
         self.assertNotIn('json', kwargs)
         self.assertEqual(kwargs['verify'], OCTORATE_CA_BUNDLE)
