@@ -191,6 +191,32 @@ Value notes:
   `channelId` equals our portal id. `api` and `guests[].source == "API"` are
   weaker hints.
 
+## Importing reservations
+
+Webhook deliveries are normalized (`octorate_import.py`) and applied
+(`models/reservation_import.py`): one `hotel.reservation` per OTA booking, one
+line per room. Each room id is kept in `channel.manager.bb.id` with its line and
+the last product, gross, adults and children received.
+
+| Subject | Behavior |
+|---|---|
+| Portal | `channelId` must equal the `xml_id` of a `channel.manager` record (142 Booking.com, 4 Expedia, editable in "Portales"); anything else is ignored |
+| Booking id (`res_id`) | `channelRefer`, else `refer`; both are searched |
+| Guest | name `GIVEN FAMILY` in upper case; an existing partner with that name is reused and not modified |
+| Stay dates | `checkin`/`checkout` seen in `accommodation.timeZone`; guest dates only as fallback; stored 15:00 and 13:00 UTC |
+| Price | line price = `roomGross` / nights; only USD (or no currency) is accepted |
+| `dolar` | sum of `roomGross` of the booking's rooms, for every channel (Booking.com too, as legacy summed its nightly prices) |
+| `status` | `CANCELLED` cancels whatever the event type; `WAITING` is imported like `CONFIRMED` |
+| Room type | `hotel.room.type.room_type_id` = `product`; unknown id (derived rates included) is an error |
+| Allocation | first room of the category free every night; none is an error |
+| Repetitions | nothing new changes nothing; a delivery with an older `updateTime` than a processed one, or for a cancelled room, is ignored |
+| Changed dates | the whole reservation moves, keeping each room when it is still free |
+| Cancellation | removes the room's line; the last one cancels the reservation, without calling Octorate |
+| By hand | checked-in (`done`) reservations, reservations cancelled in Odoo and legacy multiroom reservations whose room ids do not match are not changed: the event is marked error |
+
+Reservations imported by the legacy XML code are recognized by booking id or
+room id and are not duplicated.
+
 ## Webhooks
 
 Events (path values of `createSubscription`): `RESERVATION_CREATED`,
@@ -224,6 +250,38 @@ idempotent.
 
 The fixtures are signed with the fake key `fixture-webhook-key`.
 
+### Our endpoint
+
+`POST <web.base.url>/octorate/webhook`, public; the signature is the only
+authentication. Odoo must resolve a single database without a session cookie.
+
+| Answer | When |
+|---|---|
+| `200 OK` | signature valid: the event is stored, also when ignored or when processing fails |
+| `400 Bad request` | the body is not a JSON object or `content` is not a string |
+| `401 Unauthorized` | missing or wrong `hmac`, or no webhook key configured; nothing is stored |
+| `500` | the event could not be stored (database down): Octorate retries |
+
+Stored events are listed in the "Octorate Webhooks" menu. A failed one keeps
+state `error` and can be processed again by a Settings administrator. Ignored:
+unsupported event type, another accommodation, `channelId` equal to ours, and
+an event identical (type, reservation id, content) to a processed one.
+
+### Subscribing
+
+The "Subscribe webhooks" button (Settings administrators only) needs an https
+`web.base.url` and the webhook key. It calls `GET /rest/v1/subscription` once
+(response undocumented: a bare array or `{"data": [...]}` of
+`WebhookSubscription` is accepted) and, for each of the three reservation events
+not yet subscribed to our endpoint:
+
+```
+POST /rest/v1/subscription/RESERVATION_CREATED
+Content-Type: application/x-www-form-urlencoded
+
+url=https%3A%2F%2F<host>%2Foctorate%2Fwebhook
+```
+
 ## Open questions
 
 1. ~~Which base URL is right for test and for production?~~ Resolved: see Base URL.
@@ -251,3 +309,10 @@ The fixtures are signed with the fake key `fixture-webhook-key`.
     The examples also use `totalGross`, which the schema does not declare.
 12. Are subscriptions per application or per property token?
 13. Do webhooks for reservations we create ourselves come back to us?
+14. Is the legacy `BbliverateNumberId` the same id as the Connect reservation
+    `id`? Reservations made before the cutover are matched by it.
+15. Can `product` be a derived rate id for OTA bookings? If so it has to be
+    resolved through `derivedRule.parent` (not done: it needs a roomrates call).
+16. Are OTA prices always in USD for this property?
+17. Can the rooms of one booking have different dates?
+18. Does a reactivated reservation keep its `id`? Today it would be ignored.

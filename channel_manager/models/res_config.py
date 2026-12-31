@@ -63,6 +63,12 @@ def _channel_report(status, response_fields, portal_id):
     return u'\n'.join(lines)
 
 
+def _webhook_report(endpoint, outcomes):
+    lines = [u'Webhook endpoint: %s' % endpoint, u'']
+    lines += [u'%s: %s' % item for item in outcomes]
+    return u'\n'.join(lines)
+
+
 class channel_manager_configuration(osv.osv):
     _name = 'channel.manager.config.settings'
     _inherit = 'res.config.settings'	
@@ -83,7 +89,7 @@ class channel_manager_configuration(osv.osv):
             'Redirect URI', readonly=True, groups=SYSTEM),
         'connect_status': fields.char(
             'Connection Status', readonly=True, groups=SYSTEM),
-        # only filled to show the result of the channel creation
+        # only filled to show the result of a button in a dialog
         'connect_result': fields.text(
             'Result', readonly=True, groups=SYSTEM),
     }
@@ -164,12 +170,31 @@ class channel_manager_configuration(osv.osv):
             result = octorate_client.create_portal(env)
         except octorate_connect.OctorateConnectError as error:
             raise UserError(unicode(error))
-        self.write(cr, uid, ids, {'connect_result': _channel_report(*result)},
-                   context=context)
+        return self._show_result(
+            cr, uid, ids, 'Octorate channel', _channel_report(*result),
+            context=context)
+
+    def subscribe_octorate_webhooks(self, cr, uid, ids, context=None):
+        """Subscribe our webhook endpoint and show the result in a dialog."""
+        if not self._is_system(cr, uid, context=context):
+            raise AccessError('Only administrators can subscribe webhooks.')
+        env = api.Environment(cr, uid, context or {})
+        try:
+            result = octorate_client.subscribe_webhooks(env)
+        except octorate_connect.OctorateConnectError as error:
+            raise UserError(unicode(error))
+        return self._show_result(
+            cr, uid, ids, 'Octorate webhooks', _webhook_report(*result),
+            context=context)
+
+    def _show_result(self, cr, uid, ids, title, text, context=None):
+        """Return a dialog with `text`; unlike a UserError it commits."""
+        self.write(cr, uid, ids, {'connect_result': text}, context=context)
+        env = api.Environment(cr, uid, context or {})
         view = env.ref('channel_manager.view_octorate_channel_result')
         return {
             'type': 'ir.actions.act_window',
-            'name': 'Octorate channel',
+            'name': title,
             'res_model': self._name,
             'res_id': ids[0],
             'view_mode': 'form',

@@ -27,6 +27,13 @@ DEFAULT_BASE_URL = 'https://api.octorate.com/connect'
 AUTHORIZATION_URL = 'https://admin.octorate.com/octobook/identity/oauth.xhtml'
 TOKEN_PATH = '/rest/v1/identity/token'
 CALLBACK_PATH = '/octorate/oauth/callback'
+WEBHOOK_PATH = '/octorate/webhook'
+# webhook events we subscribe to and import
+WEBHOOK_EVENTS = (
+    'RESERVATION_CREATED',
+    'RESERVATION_CHANGE',
+    'RESERVATION_CANCELLED',
+)
 PARAM_PREFIX = 'octorate.connect.'
 # seconds
 TIMEOUT = 15

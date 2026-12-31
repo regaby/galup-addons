@@ -24,6 +24,7 @@
         'views/reservation_view.xml',
         'views/room_type_view.xml',
         'views/folio_view.xml',
+        'views/webhook_event_view.xml',
         ##data
         'data/channel_manager_data.xml',
     ],

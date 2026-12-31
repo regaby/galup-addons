@@ -17,6 +17,7 @@ from . import octorate_connect as connect
 REFRESH_PATH = '/rest/v1/identity/refresh'
 APP_LOGIN_PATH = '/rest/v1/identity/apilogin'
 PORTAL_PATH = '/rest/v1/portal/apiportal'
+SUBSCRIPTION_PATH = '/rest/v1/subscription'
 # stored when Octorate created the portal but sent no usable id
 UNKNOWN_PORTAL_ID = 'unknown'
 SITE_URL = 'https://avemar.galup.com.ar'
@@ -76,10 +77,11 @@ def _access_token(env):
     return token
 
 
-def call(env, method, path, params=None, json=None, timeout=connect.TIMEOUT):
+def call(env, method, path, params=None, json=None, timeout=connect.TIMEOUT,
+         data=None):
     """Call an API `path` (``/rest/v1/...``) and return the parsed JSON.
 
-    Return None when the response body is empty.
+    `data` is sent form encoded. Return None when the response body is empty.
     """
     if not connect.get_param(env, 'refresh_token'):
         raise connect.OctorateNotConnectedError()
@@ -91,7 +93,7 @@ def call(env, method, path, params=None, json=None, timeout=connect.TIMEOUT):
         return connect.send(
             sender, method, base_url, path,
             headers={'Authorization': 'Bearer %s' % token},
-            params=params, json=json, timeout=timeout)
+            params=params, json=json, data=data, timeout=timeout)
 
     response, name = attempt(token)
     if response.status_code == 401:
@@ -184,3 +186,59 @@ def create_portal(env):
     fields_sent = sorted(
         key for key in body if connect.ERROR_NAME.match(key))
     return response.status_code, fields_sent, portal_id
+
+
+def _active_subscriptions(env):
+    """Return {(event, endpoint): enabled} of the existing subscriptions."""
+    result = call(env, 'GET', SUBSCRIPTION_PATH)
+    # undocumented response: accept a bare array, a `data` wrapper or nothing
+    if isinstance(result, dict):
+        result = result.get('data')
+    elif result is None:
+        result = []
+    if not isinstance(result, list):
+        # creating blindly could duplicate subscriptions
+        raise connect.OctorateConnectError(
+            'Octorate sent an unreadable subscription list, nothing was '
+            'created.')
+    return dict(
+        ((item.get('type'), item.get('endpoint')), item.get('enabled'))
+        for item in result if isinstance(item, dict))
+
+
+def subscribe_webhooks(env):
+    """Subscribe our endpoint to the reservation events it is missing.
+
+    Return (endpoint, [(event, outcome)]). A creation failure is reported in
+    the outcomes and stops the remaining ones, to save quota.
+    """
+    site = env['ir.config_parameter'].sudo().get_param('web.base.url') or ''
+    if not site.lower().startswith('https://'):
+        raise connect.OctorateConnectError(
+            'The system parameter web.base.url must start with https:// to '
+            'receive webhooks.')
+    if not connect.get_param(env, 'webhook_key'):
+        raise connect.OctorateConnectError(
+            'Set the webhook signing key first: without it every delivery is '
+            'rejected.')
+    endpoint = site.rstrip('/') + connect.WEBHOOK_PATH
+    existing = _active_subscriptions(env)
+    outcomes = []
+    failed = False
+    for event in connect.WEBHOOK_EVENTS:
+        if (event, endpoint) in existing:
+            outcome = u'already subscribed'
+            if existing[event, endpoint] is False:
+                outcome += u' (disabled in Octorate)'
+        elif failed:
+            outcome = u'not tried'
+        else:
+            try:
+                call(env, 'POST', '%s/%s' % (SUBSCRIPTION_PATH, event),
+                     data={'url': endpoint})
+                outcome = u'subscribed'
+            except connect.OctorateConnectError as error:
+                failed = True
+                outcome = u'failed: %s' % unicode(error)
+        outcomes.append((event, outcome))
+    return endpoint, outcomes

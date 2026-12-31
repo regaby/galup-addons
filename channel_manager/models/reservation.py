@@ -175,7 +175,8 @@ class HotelReservation(models.Model):
         # if self.bb_id and not self.res_id:
         # quito la comprobación res_id ya que no se estaban cancelado las reservas que venian del channel.
         self.result_msg = False
-        if self.bb_id:
+        # octorate_no_push: the cancellation comes from Octorate itself
+        if self.bb_id and not self.env.context.get('octorate_no_push'):
             xml = self.get_xml('Cancelled')
             # borro res_id ya que luego no se confirmaba reserva si estaba este valor seteado (linea 157)
             self.res_id = False
@@ -228,3 +229,10 @@ class bb_id(models.Model):
                                ondelete='cascade')
     folio_id = fields.Many2one('hotel.folio', string='Folio',
                                ondelete='cascade')
+    # filled by the Connect importer: the room and what was last received
+    line_id = fields.Many2one('hotel_reservation.line', string='Line',
+                              ondelete='set null')
+    product = fields.Char('Octorate Product')
+    gross = fields.Float('Room Total')
+    adults = fields.Integer('Adults')
+    children = fields.Integer('Children')
