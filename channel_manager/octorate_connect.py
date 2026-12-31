@@ -10,6 +10,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 import urllib
 from datetime import datetime, timedelta
@@ -30,10 +31,37 @@ PARAM_PREFIX = 'octorate.connect.'
 # seconds
 TIMEOUT = 15
 STATE_LIFETIME = 600
+NOT_RESPONDING = 'Octorate is not responding, try again in a few minutes.'
+# no spaces nor hyphens: free text and token-like values are never taken
+ERROR_NAME = re.compile(r'^[A-Za-z0-9_.]{1,60}$')
 
 
 class OctorateConnectError(Exception):
     """The message is meant to be shown to the administrator."""
+
+
+class OctorateNotConnectedError(OctorateConnectError):
+    def __init__(self):
+        super(OctorateNotConnectedError, self).__init__(
+            'Odoo is not connected to Octorate. An administrator must press '
+            '"Connect to Octorate" in the Channel Manager settings.')
+
+
+class OctorateNotRespondingError(OctorateConnectError):
+    def __init__(self):
+        super(OctorateNotRespondingError, self).__init__(NOT_RESPONDING)
+
+
+class OctorateApiError(OctorateConnectError):
+    """Octorate answered with an error: `status` and `name` (may be None)."""
+
+    def __init__(self, status, name=None,
+                 message='Octorate rejected the request'):
+        detail = 'HTTP %s, %s' % (status, name) if name else 'HTTP %s' % status
+        super(OctorateApiError, self).__init__(
+            '%s (%s).' % (message, detail))
+        self.status = status
+        self.name = name
 
 
 def get_param(env, name):
@@ -102,36 +130,66 @@ def _consume_state(env, state):
     return pending
 
 
-def exchange_code(base_url, client_id, client_secret, code, redirect_uri):
-    """Exchange an authorization code for (access, refresh, lifetime)."""
+def _error_name(response):
+    """Return the error name of an Octorate (or OAuth) error body, or None."""
+    try:
+        body = response.json()
+        name = body.get('type') or body.get('error')
+    except (ValueError, AttributeError):
+        return None
+    if isinstance(name, basestring) and ERROR_NAME.match(name):
+        return str(name)
+    return None
+
+
+def send(sender, method, base_url, path, **kwargs):
+    """Call `sender(url, **kwargs)`. Return (response, error name).
+
+    Only the method, path, status, error name and duration are logged: URLs,
+    headers and bodies may carry secrets or guest data.
+    """
     if not base_url.lower().startswith('https://'):
         raise OctorateConnectError('The Connect base URL must use https.')
+    started = time.time()
+
+    def elapsed():
+        return int((time.time() - started) * 1000)
+
     try:
-        response = requests.post(
-            base_url.rstrip('/') + TOKEN_PATH,
-            data={
-                'client_id': client_id,
-                'client_secret': client_secret,
-                'code': code,
-                'redirect_uri': redirect_uri,
-                'grant_type': 'code',
-            },
-            verify=OCTORATE_CA_BUNDLE,
-            timeout=TIMEOUT,
-            allow_redirects=False,
-        )
+        response = sender(
+            base_url.rstrip('/') + path, verify=OCTORATE_CA_BUNDLE,
+            allow_redirects=False, **kwargs)
     except requests.RequestException as error:
-        _logger.error(
-            'Octorate token request failed: %s', type(error).__name__)
-        raise OctorateConnectError(
-            'Octorate is not responding, try again in a few minutes.')
+        _logger.error('Octorate %s %s failed: %s after %d ms',
+                      method, path, type(error).__name__, elapsed())
+        raise OctorateNotRespondingError()
+    if 200 <= response.status_code < 300:
+        _logger.info('Octorate %s %s returned HTTP %s in %d ms',
+                     method, path, response.status_code, elapsed())
+        return response, None
+    name = _error_name(response)
+    _logger.error('Octorate %s %s returned HTTP %s %s in %d ms',
+                  method, path, response.status_code, name or '-', elapsed())
+    return response, name
+
+
+def exchange_code(base_url, client_id, client_secret, code, redirect_uri):
+    """Exchange an authorization code for (access, refresh, lifetime)."""
+    response, name = send(
+        requests.post, 'POST', base_url, TOKEN_PATH,
+        data={
+            'client_id': client_id,
+            'client_secret': client_secret,
+            'code': code,
+            'redirect_uri': redirect_uri,
+            'grant_type': 'code',
+        },
+        timeout=TIMEOUT,
+    )
     # never log or show the body: it may carry tokens or echo the request
     if response.status_code != 200:
-        _logger.error(
-            'Octorate token request returned HTTP %s', response.status_code)
-        raise OctorateConnectError(
-            'Octorate rejected the token request (HTTP %s).'
-            % response.status_code)
+        raise OctorateApiError(response.status_code, name,
+                               'Octorate rejected the token request')
     try:
         body = response.json()
         access_token = body['access_token']
@@ -146,9 +204,11 @@ def exchange_code(base_url, client_id, client_secret, code, redirect_uri):
 
 
 def store_tokens(env, access_token, refresh_token, expires_in):
+    """An empty `refresh_token` keeps the stored one."""
     expiry = datetime.utcnow() + timedelta(seconds=expires_in)
     set_param(env, 'access_token', access_token)
-    set_param(env, 'refresh_token', refresh_token)
+    if refresh_token:
+        set_param(env, 'refresh_token', refresh_token)
     set_param(env, 'token_expiry', fields.Datetime.to_string(expiry))
 
 

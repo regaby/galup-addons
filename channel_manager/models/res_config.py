@@ -9,7 +9,7 @@ from openerp import SUPERUSER_ID, api
 from openerp.exceptions import AccessError, UserError
 from openerp.osv import fields, osv
 
-from .. import octorate_connect
+from .. import octorate_client, octorate_connect
 
 _logger = logging.getLogger(__name__)
 
@@ -23,6 +23,30 @@ CONNECT_PARAMS = (
     'accommodation_id',
     'channel_id',
 )
+# pasted values may carry inner spaces; these never contain any
+NO_SPACE_PARAMS = ('client_id', 'client_secret', 'webhook_key')
+NUMERIC_PARAMS = ('accommodation_id', 'channel_id')
+
+def _connection_report(result, configured_id):
+    # the spec declares a bare array, its examples wrap lists in `data`
+    if isinstance(result, dict):
+        result = result.get('data')
+    accommodations = [
+        (u'%s' % item['id'], item.get('name') or u'')
+        for item in (result if isinstance(result, list) else [])
+        if isinstance(item, dict) and item.get('id')]
+    if not accommodations:
+        return u'Connected, but Octorate returned no accommodation.'
+    lines = [u'Connection OK. Accommodations this token can access:']
+    lines += [u'%s - %s' % item for item in accommodations]
+    if not configured_id:
+        lines.append(u'Warning: no Accommodation Id is configured.')
+    elif configured_id not in dict(accommodations):
+        lines.append(
+            u'Warning: the configured Accommodation Id %s is not among them.'
+            % configured_id)
+    return u'\n'.join(lines)
+
 
 class channel_manager_configuration(osv.osv):
     _name = 'channel.manager.config.settings'
@@ -69,6 +93,11 @@ class channel_manager_configuration(osv.osv):
         record = self.browse(cr, uid, ids[0], context=context)
         for name in CONNECT_PARAMS:
             value = (record['connect_%s' % name] or '').strip()
+            if name in NO_SPACE_PARAMS:
+                value = u''.join(value.split())
+            if name in NUMERIC_PARAMS and value and not value.isdigit():
+                raise UserError('%s must contain digits only.'
+                                % self._columns['connect_%s' % name].string)
             octorate_connect.set_param(env, name, value)
 
     def connect_octorate(self, cr, uid, ids, context=None):
@@ -86,6 +115,23 @@ class channel_manager_configuration(osv.osv):
             'url': url,
             'target': 'self',
         }
+
+    def test_octorate_connection(self, cr, uid, ids, context=None):
+        """Show which accommodations the saved token can access.
+
+        The result is a UserError so that nothing typed in the form is saved.
+        """
+        if not self._is_system(cr, uid, context=context):
+            raise AccessError('Only administrators can test the connection.')
+        env = api.Environment(cr, uid, context or {})
+        record = self.browse(cr, uid, ids[0], context=context)
+        try:
+            result = octorate_client.call(
+                env, 'GET', '/rest/v1/accommodation')
+        except octorate_connect.OctorateConnectError as error:
+            raise UserError(unicode(error))
+        raise UserError(_connection_report(
+            result, (record.connect_accommodation_id or u'').strip()))
 
     def set_apikey(self, cr, uid, ids, context=None):
         apikey = self.browse(cr, uid, ids, context=context).apikey

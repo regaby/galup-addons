@@ -25,7 +25,7 @@ BASE_URL = 'https://odoo.example.com'
 REDIRECT_URI = BASE_URL + '/octorate/oauth/callback'
 SETTINGS = {
     'connect_base_url': 'https://connect.example.com/connect',
-    'connect_client_id': 'fake client&id',
+    'connect_client_id': 'fake+client&id',
     'connect_client_secret': 'fake-client-secret',
     'connect_webhook_key': 'whsec_fake',
     'connect_accommodation_id': '237887',
@@ -104,7 +104,7 @@ class TestOctorateOAuth(common.TransactionCase):
         self.assertNotIn(' ', query)
         self.assertNotIn(REDIRECT_URI, query)
         params = urlparse.parse_qs(query)
-        self.assertEqual(params['client_id'], ['fake client&id'])
+        self.assertEqual(params['client_id'], ['fake+client&id'])
         self.assertEqual(params['redirect_uri'], [REDIRECT_URI])
         state = params['state'][0]
         self.assertTrue(len(state) >= 32)
@@ -146,7 +146,7 @@ class TestOctorateOAuth(common.TransactionCase):
             'https://connect.example.com/connect/rest/v1/identity/token')
         # a dict in `data` is what makes requests send a form
         self.assertEqual(kwargs['data'], {
-            'client_id': 'fake client&id',
+            'client_id': 'fake+client&id',
             'client_secret': 'fake-client-secret',
             'code': 'fake-code',
             'redirect_uri': REDIRECT_URI,

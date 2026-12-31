@@ -38,7 +38,14 @@ Both send `Authorization: Bearer <access_token>`. The spec also declares a globa
 | `token` | `client_id`, `client_secret`, `code`, `redirect_uri`, `grant_type` (all required; the spec says `grant_type=code`, not `authorization_code`) | `access_token`, `refresh_token`, `expires_in`, `token_type`, `expireDate` (deprecated), `accessToken` |
 | `refresh` | `client_id`, `client_secret`, `refresh_token` (no `grant_type` listed) | same |
 
-The access token lasts 24h; the refresh token does not expire.
+The access token lasts 24h; the refresh token does not expire. The spec example
+of a `refresh` response carries no `expires_in`: the client then assumes 24h.
+
+### Error bodies
+
+Schema `ApiError`: `type` (error name, e.g. `ApiSecurityException`,
+`ApiQuotaException`, `WrongEnviroment`), `message`, `human_name`, `element`,
+`machine_name`, `suggestion`. Only `type` is logged and shown.
 
 ### Client credentials flow
 

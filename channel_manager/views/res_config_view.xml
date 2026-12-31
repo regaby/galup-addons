@@ -42,6 +42,7 @@
                     </group>
                     <div groups="base.group_system">
                         <button string="Connect to Octorate" type="object" name="connect_octorate" groups="base.group_system"/>
+                        <button string="Test connection" type="object" name="test_octorate_connection" groups="base.group_system"/>
                     </div>
                     
                 </form>
