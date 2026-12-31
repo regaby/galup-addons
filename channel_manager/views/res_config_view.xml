@@ -43,8 +43,24 @@
                     <div groups="base.group_system">
                         <button string="Connect to Octorate" type="object" name="connect_octorate" groups="base.group_system"/>
                         <button string="Test connection" type="object" name="test_octorate_connection" groups="base.group_system"/>
+                        <button string="Create Octorate channel" type="object" name="create_octorate_channel" groups="base.group_system" confirm="This creates a new channel in Octorate. Continue?"/>
                     </div>
                     
+                </form>
+            </field>
+        </record>
+
+        <record id="view_octorate_channel_result" model="ir.ui.view">
+            <field name="name">Octorate channel result</field>
+            <field name="model">channel.manager.config.settings</field>
+            <!-- never the default form of the model -->
+            <field name="priority">100</field>
+            <field name="arch" type="xml">
+                <form string="Octorate channel">
+                    <field name="connect_result" nolabel="1" groups="base.group_system"/>
+                    <footer>
+                        <button string="Close" special="cancel" class="oe_highlight"/>
+                    </footer>
                 </form>
             </field>
         </record>

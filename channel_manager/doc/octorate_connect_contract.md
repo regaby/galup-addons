@@ -51,8 +51,47 @@ Schema `ApiError`: `type` (error name, e.g. `ApiSecurityException`,
 
 `apilogin`: `POST /rest/v1/identity/apilogin`. It appears **only** as the
 `tokenUrl` of the `ApiOperations` scheme; the spec has no operation for it, so
-request and response shape are undocumented. Assumption to verify: standard
-form fields `client_id`, `client_secret`, `grant_type=client_credentials`.
+request and response shape are undocumented. **Assumption to verify**: standard
+form fields `client_id`, `client_secret`, `grant_type=client_credentials`, and a
+JSON answer with `access_token` (`accessToken` is also accepted). The token is
+used once and never stored.
+
+## Own channel (API portal)
+
+The "Create Octorate channel" button (Settings administrators only) calls
+`apilogin` and then `POST /rest/v1/portal/apiportal` with that token and this
+JSON body:
+
+```json
+{
+  "internalName": "avemar_pms",
+  "externalName": "Avemar PMS",
+  "website": "https://avemar.galup.com.ar",
+  "loginUrl": "https://avemar.galup.com.ar",
+  "banner": "https://avemar.galup.com.ar/logo.png",
+  "requiresHotelId": false,
+  "contentMetas": []
+}
+```
+
+- `calendarValues` is omitted: we do not want ARI.
+- `contentMetas` is required, has no minimum size and no enum; `[]` means no
+  managed content (`null` would clear it).
+- `banner` is required. The spec examples for images send a URL; we send the
+  public company logo of the production server.
+
+Response handling (the spec only says `default`):
+
+- Any 2xx is a success. The portal id is read from `id`, or `data.id`, and
+  stored in `octorate.connect.portal_id`. Without a numeric id, `unknown` is
+  stored.
+- While `portal_id` is set, the button refuses to create another channel; delete
+  the system parameter to allow it.
+- The dialog shows the HTTP status, the response field names and the portal id.
+  The administrator then emails Octorate to confirm the `channelId` and writes it
+  in the "Channel Id" setting; it is not copied from `portal_id` automatically.
+- After a timeout on `apiportal` the channel may exist: ask Octorate before
+  retrying.
 
 ## Operations
 
@@ -185,7 +224,9 @@ The fixtures are signed with the fake key `fixture-webhook-key`.
 2. Exact `apilogin` request and response (no operation in the spec).
 3. Response of `createSingleReservation`: does it return the new `id`? If not,
    read it back with `findReservations?refer=`.
-4. Response of `createPortal`, and whether it returns our `channelId`.
+4. Response of `createPortal`, and whether it returns our `channelId`. Is the
+   `banner` URL and the empty `contentMetas` accepted? Does `portal_id` differ
+   from test to production?
 5. For OTA bookings, is the OTA reservation id `channelRefer` or `refer`, and
    what does `refer` look like? Today `res_id` stores the legacy `ResId`.
 6. `channelId` of Expedia (legacy `4`); is `142` really Booking.com? `otaId` also

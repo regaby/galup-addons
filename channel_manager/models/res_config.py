@@ -48,6 +48,21 @@ def _connection_report(result, configured_id):
     return u'\n'.join(lines)
 
 
+def _channel_report(status, response_fields, portal_id):
+    lines = [u'Channel created in Octorate (HTTP %s).' % status]
+    if portal_id:
+        lines.append(u'Portal id: %s' % portal_id)
+    else:
+        lines.append(u'Octorate sent no portal id.')
+    lines += [
+        u'Response fields: %s' % (u', '.join(response_fields) or u'none'),
+        u'',
+        u'Next: email Octorate so they confirm the channelId to use, then '
+        u'write it in the "Channel Id" field and press Apply.',
+    ]
+    return u'\n'.join(lines)
+
+
 class channel_manager_configuration(osv.osv):
     _name = 'channel.manager.config.settings'
     _inherit = 'res.config.settings'	
@@ -68,6 +83,9 @@ class channel_manager_configuration(osv.osv):
             'Redirect URI', readonly=True, groups=SYSTEM),
         'connect_status': fields.char(
             'Connection Status', readonly=True, groups=SYSTEM),
+        # only filled to show the result of the channel creation
+        'connect_result': fields.text(
+            'Result', readonly=True, groups=SYSTEM),
     }
 
     def _is_system(self, cr, uid, context=None):
@@ -132,6 +150,33 @@ class channel_manager_configuration(osv.osv):
             raise UserError(unicode(error))
         raise UserError(_connection_report(
             result, (record.connect_accommodation_id or u'').strip()))
+
+    def create_octorate_channel(self, cr, uid, ids, context=None):
+        """Create our channel and show the result in a dialog.
+
+        Success returns an action instead of raising: a UserError would roll
+        back the stored portal id.
+        """
+        if not self._is_system(cr, uid, context=context):
+            raise AccessError('Only administrators can create the channel.')
+        env = api.Environment(cr, uid, context or {})
+        try:
+            result = octorate_client.create_portal(env)
+        except octorate_connect.OctorateConnectError as error:
+            raise UserError(unicode(error))
+        self.write(cr, uid, ids, {'connect_result': _channel_report(*result)},
+                   context=context)
+        view = env.ref('channel_manager.view_octorate_channel_result')
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Octorate channel',
+            'res_model': self._name,
+            'res_id': ids[0],
+            'view_mode': 'form',
+            'view_type': 'form',
+            'views': [(view.id, 'form')],
+            'target': 'new',
+        }
 
     def set_apikey(self, cr, uid, ids, context=None):
         apikey = self.browse(cr, uid, ids, context=context).apikey
